@@ -185,14 +185,12 @@ class ImageEncoder:
 
         # Step 2: Project each patch to 768 features; [B,49,768]. [TODO-05]
         # The original patch convolution has no bias and uses [out,in] weights.
-        # conv1.weight 已 reshape 成 [768,3072]（[out,in]），右乘它的转置，没有 bias。
         projected = patches @ self.patch_weight.T
 
         # Step 3: Repeat the CLS token for every image; [1,1,768] -> [B,1,768]. (provided)
         cls = np.tile(self.cls, (images.shape[0], 1, 1))
 
         # Step 4: Prepend CLS to the patch sequence; [B,50,768]. [TODO-05]
-        # 在第 1 轴（token 轴）上拼接：CLS 排在最前面，后面跟 49 个 patch。
         tokens = np.concatenate([cls, projected], axis=1)
 
         # Step 5: Add the learned position vectors by broadcasting; [B,50,768]. [TODO-05]
