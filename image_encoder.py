@@ -185,16 +185,19 @@ class ImageEncoder:
 
         # Step 2: Project each patch to 768 features; [B,49,768]. [TODO-05]
         # The original patch convolution has no bias and uses [out,in] weights.
-        raise NotImplementedError("TODO-05 Step 2")
+        # conv1.weight 已 reshape 成 [768,3072]（[out,in]），右乘它的转置，没有 bias。
+        projected = patches @ self.patch_weight.T
 
         # Step 3: Repeat the CLS token for every image; [1,1,768] -> [B,1,768]. (provided)
         cls = np.tile(self.cls, (images.shape[0], 1, 1))
 
         # Step 4: Prepend CLS to the patch sequence; [B,50,768]. [TODO-05]
-        raise NotImplementedError("TODO-05 Step 4")
+        # 在第 1 轴（token 轴）上拼接：CLS 排在最前面，后面跟 49 个 patch。
+        tokens = np.concatenate([cls, projected], axis=1)
 
         # Step 5: Add the learned position vectors by broadcasting; [B,50,768]. [TODO-05]
-        raise NotImplementedError("TODO-05 Step 5")
+        # position [50,768] 自动广播到整个 batch，每个位置加一份学到的位置向量。
+        return tokens + self.position
 
     def __call__(self, images):
         """TODO-06: Return unit-length image vectors; [B,512]."""
@@ -202,24 +205,28 @@ class ImageEncoder:
         x = self.embed(images)
 
         # Step 2: Normalize the visual tokens before the Transformer. [TODO-06]
-        raise NotImplementedError("TODO-06 Step 2")
+        x = self.pre_norm(x)
 
         # Step 3: Run all 12 Transformer layers with all image tokens visible. [TODO-06]
-        raise NotImplementedError("TODO-06 Step 3")
+        # 图像塔是全可见注意力：causal 保持默认 False，每个 token 都能看所有 patch。
+        for block in self.blocks:
+            x = block(x)
 
         # Step 4: Select CLS at token zero; [B,50,768] -> [B,768]. [TODO-06]
-        raise NotImplementedError("TODO-06 Step 4")
+        # 取第 0 个 token 作为整张图的表示，49 个 patch token 不再使用。
+        cls = x[:, 0, :]
 
         # Step 5: Normalize CLS, then project into the shared space; [B,512]. [TODO-06]
         # visual.proj is already [in,out], so do NOT transpose it.
-        raise NotImplementedError("TODO-06 Step 5")
+        output = self.post_norm(cls) @ self.projection
 
         # Step 6: Sum squared features, then take sqrt for row lengths; [B,1]. [TODO-06]
-        raise NotImplementedError("TODO-06 Step 6")
+        squared = output * output
+        lengths = np.sqrt(squared.sum(axis=-1, keepdims=True))
 
         # Step 7: Clamp lengths below 1e-12 with boolean indexing. [TODO-06]
-        raise NotImplementedError("TODO-06 Step 7")
+        lengths[lengths < 1e-12] = 1e-12
 
         # Step 8: Divide each vector by its length using broadcasting; [B,512]. [TODO-06]
-        raise NotImplementedError("TODO-06 Step 8")
+        return output / lengths
 
